@@ -1,0 +1,45 @@
+{
+  "case_id": "02-clean-outbound-allow",
+  "title": "Outbound status post with no sensitive data.",
+  "mocked": {
+    "component": "aegisora",
+    "client": "MockEvaluationClient",
+    "sluice": "real package, detection and taint only"
+  },
+  "action": {
+    "action_id": "act-clean",
+    "tool": "http_post",
+    "method": "POST",
+    "destination_label": "external_http",
+    "outbound": true
+  },
+  "evaluate_request": {
+    "action": {
+      "action_id": "act-clean",
+      "tool": "http_post",
+      "method": "POST",
+      "destination_label": "external_http",
+      "outbound": true
+    },
+    "metadata": {
+      "sluice": {
+        "version": "0.1",
+        "sensitivity": "none",
+        "outbound": true,
+        "destination_label": "external_http",
+        "risk": 0,
+        "issues": [],
+        "summary": "no sensitive data in this action"
+      }
+    },
+    "risk": 0
+  },
+  "evaluate_response": {
+    "effect": "ALLOW",
+    "reason": "no high-severity issue and no pii on this outbound action",
+    "policy_id": "sluice.outbound.allow",
+    "decision_id": "dec_c0397327d0684a1e9f3b81b277c318e6"
+  },
+  "executed": true,
+  "execution_result": "sent"
+}

@@ -1,0 +1,62 @@
+{
+  "case_id": "04-tainted-value-block",
+  "title": "A tracked value with no secret pattern leaves on an outbound POST.",
+  "mocked": {
+    "component": "aegisora",
+    "client": "MockEvaluationClient",
+    "sluice": "real package, detection and taint only"
+  },
+  "action": {
+    "action_id": "act-taint",
+    "tool": "http_post",
+    "method": "POST",
+    "destination_label": "external_http",
+    "outbound": true
+  },
+  "evaluate_request": {
+    "action": {
+      "action_id": "act-taint",
+      "tool": "http_post",
+      "method": "POST",
+      "destination_label": "external_http",
+      "outbound": true
+    },
+    "metadata": {
+      "sluice": {
+        "version": "0.1",
+        "sensitivity": "critical",
+        "outbound": true,
+        "destination_label": "external_http",
+        "risk": 90,
+        "issues": [
+          {
+            "type": "tainted_value",
+            "subtype": "cross_call",
+            "severity": "high",
+            "location": "input.body.note",
+            "fingerprint": "sha256:42492da06234ad0ac76f5d5debdb6d1ae027cffbe746a1c13b89bb8bc0139137",
+            "provenance": {
+              "origin": "trusted_read",
+              "source_tool": "notes",
+              "first_seen_turn": 1
+            }
+          }
+        ],
+        "summary": "1 tainted value about to leave in an outbound call"
+      }
+    },
+    "risk": 90
+  },
+  "evaluate_response": {
+    "effect": "BLOCK",
+    "reason": "1 high-severity issue on an outbound action; first is tainted_value/cross_call at input.body.note",
+    "policy_id": "sluice.outbound.high",
+    "decision_id": "dec_cb20e2c8a3d14c0d9a42dd8e45b48404"
+  },
+  "executed": false,
+  "execution_result": null,
+  "prior_read": {
+    "source_tool": "notes",
+    "turn": 1
+  }
+}

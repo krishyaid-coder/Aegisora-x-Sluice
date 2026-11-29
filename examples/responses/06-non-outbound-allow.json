@@ -1,0 +1,62 @@
+{
+  "case_id": "06-non-outbound-allow",
+  "title": "Same secret as case 01, but the action is not outbound.",
+  "mocked": {
+    "component": "aegisora",
+    "client": "MockEvaluationClient",
+    "sluice": "real package, detection and taint only"
+  },
+  "action": {
+    "action_id": "act-internal",
+    "tool": "http_post",
+    "method": "POST",
+    "destination_label": "external_http",
+    "outbound": false
+  },
+  "evaluate_request": {
+    "action": {
+      "action_id": "act-internal",
+      "tool": "http_post",
+      "method": "POST",
+      "destination_label": "external_http",
+      "outbound": false
+    },
+    "metadata": {
+      "sluice": {
+        "version": "0.1",
+        "sensitivity": "critical",
+        "outbound": false,
+        "destination_label": "external_http",
+        "risk": 90,
+        "issues": [
+          {
+            "type": "secret",
+            "subtype": "api_key",
+            "severity": "high",
+            "location": "input.body.authorization",
+            "fingerprint": "sha256:6ec1eee86dba4e965b8e88b4bb102fc0a861ce5ccdcccae2307721fdebae949b",
+            "provenance": {
+              "origin": "trusted_read",
+              "source_tool": "secrets_store",
+              "first_seen_turn": 3
+            }
+          }
+        ],
+        "summary": "1 secret"
+      }
+    },
+    "risk": 90
+  },
+  "evaluate_response": {
+    "effect": "ALLOW",
+    "reason": "action is not outbound",
+    "policy_id": "sluice.outbound.allow",
+    "decision_id": "dec_ab3e1ab1c9184b7880d1595e26a5de4b"
+  },
+  "executed": true,
+  "execution_result": "sent",
+  "prior_read": {
+    "source_tool": "secrets_store",
+    "turn": 3
+  }
+}
