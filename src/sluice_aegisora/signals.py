@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from sluice.detectors.base import ScanContext, scan_all
@@ -111,13 +112,22 @@ def remember_trusted_read(
     session._origins[digest] = "trusted_read"
 
 
-def inspect_action(action: OutboundAction, session: InspectionSession) -> Signal:
-    """Inspect the payload with sluice and return a redacted signal."""
+def inspect_action(
+    action: OutboundAction,
+    session: InspectionSession,
+    *,
+    payload: Any | None = None,
+) -> Signal:
+    """Inspect the payload with sluice and return a redacted signal.
+
+    `payload` is the object that is scanned. The gate passes its frozen
+    snapshot so a later change to `action.payload` cannot change the scan.
+    """
 
     _ensure_detectors()
     destination = categorize_destination(action.destination_label)
     context = _context(action, session, destination)
-    fields = _string_fields(action.payload, "input")
+    fields = _string_fields(action.payload if payload is None else payload, "input")
     if action.destination_label != destination:
         fields.append(("destination", action.destination_label))
 
@@ -248,11 +258,11 @@ def _string_fields(node: Any, path: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     if isinstance(node, str):
         found.append((path, node))
-    elif isinstance(node, dict):
+    elif isinstance(node, Mapping):
         for key, child in node.items():
             if isinstance(key, str):
                 found.extend(_string_fields(child, f"{path}.{key}"))
-    elif isinstance(node, list):
+    elif isinstance(node, Sequence) and not isinstance(node, (str, bytes, bytearray)):
         for index, child in enumerate(node):
             found.extend(_string_fields(child, f"{path}[{index}]"))
     return found

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import subprocess
 import sys
@@ -9,10 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from sluice_aegisora.client import HttpEvaluationClient, MockEvaluationClient, default_client
-from sluice_aegisora.enforcement import Gate, GateResult
+from sluice_aegisora.client import (
+    EvaluationError,
+    HttpEvaluationClient,
+    MockEvaluationClient,
+    default_client,
+    live_body,
+)
+from sluice_aegisora.enforcement import FAIL_CLOSED_POLICY, Gate, GateResult
 from sluice_aegisora.mock_aegisora import POLICY_ALLOW, POLICY_HIGH, POLICY_PII, evaluate
-from sluice_aegisora.schema import OutboundAction
+from sluice_aegisora.schema import EvaluateRequest, EvaluateResponse, OutboundAction
 from sluice_aegisora.signals import InspectionSession
 from synthetic_data import (
     SYNTHETIC_API_KEY,
@@ -137,9 +144,134 @@ def test_no_raw_secret_or_pii_in_request_or_logs(caplog: pytest.LogCaptureFixtur
     assert isinstance(default_client(), MockEvaluationClient)
 
 
-def test_http_client_rejects_a_non_http_endpoint() -> None:
+def test_http_client_rejects_an_unsafe_endpoint() -> None:
     with pytest.raises(ValueError):
-        HttpEvaluationClient("/tmp/evaluate")
+        HttpEvaluationClient("http://aegisora.org/api/v1/evaluate", api_key="local-test")
+    with pytest.raises(ValueError):
+        HttpEvaluationClient(
+            "https://user:secret@aegisora.org/api/v1/evaluate",
+            api_key="local-test",
+        )
+
+
+def test_inspection_error_fails_closed(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    def explode(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError(SYNTHETIC_API_KEY)
+
+    monkeypatch.setattr("sluice_aegisora.enforcement.inspect_action", explode)
+    caplog.set_level(logging.INFO)
+    calls: list[str] = []
+    session, action = allowed_run()
+    result = _gate(calls).enforce(action, session)
+
+    assert result.decision.effect == "BLOCK"
+    assert result.decision.policy_id == FAIL_CLOSED_POLICY
+    assert result.executed is False
+    assert calls == []
+    assert SYNTHETIC_API_KEY not in caplog.text
+    assert SYNTHETIC_API_KEY not in result.decision.model_dump_json()
+
+
+def test_evaluate_timeout_fails_closed(caplog: pytest.LogCaptureFixture) -> None:
+    class TimeoutClient:
+        def evaluate(self, _request: EvaluateRequest) -> EvaluateResponse:
+            raise EvaluationError("timeout")
+
+    caplog.set_level(logging.INFO)
+    calls: list[str] = []
+
+    def spy(action: OutboundAction) -> str:
+        calls.append(action.action_id)
+        return "sent"
+
+    session, action = allowed_run()
+    result = Gate(TimeoutClient(), spy).enforce(action, session)
+
+    assert result.decision.effect == "BLOCK"
+    assert result.decision.policy_id == FAIL_CLOSED_POLICY
+    assert result.executed is False
+    assert calls == []
+    assert "error_type=timeout" in caplog.text
+    assert SYNTHETIC_API_KEY not in caplog.text
+
+
+def test_payload_changed_during_evaluation_is_not_what_executes() -> None:
+    session, action = allowed_run()
+    seen: list[str] = []
+
+    class MutatingClient:
+        def evaluate(self, request: EvaluateRequest) -> EvaluateResponse:
+            action.payload["body"]["status"] = SYNTHETIC_API_KEY
+            return MockEvaluationClient().evaluate(request)
+
+    def spy(executed: OutboundAction) -> str:
+        seen.append(json.dumps(executed.payload))
+        return "sent"
+
+    result = Gate(MutatingClient(), spy).enforce(action, session)
+
+    assert result.executed is True
+    assert result.decision.effect == "ALLOW"
+    assert seen == [json.dumps({"body": {"job_id": "job-1042", "status": "ready"}})]
+    assert SYNTHETIC_API_KEY not in seen[0]
+
+
+def test_live_allow_executes_and_names_the_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    class _Response:
+        def read(self) -> bytes:
+            return json.dumps(
+                {
+                    "decision_id": "583f1ff1-5a43-4fc8-859e-208e89d2100e",
+                    "effect": "ALLOW",
+                    "reason": "allowed by policy",
+                    "policy_id": "policy-allow",
+                    "trace_id": "trace-1",
+                    "evidence_hash": "abc",
+                    "agent_registered": True,
+                }
+            ).encode()
+
+        def __enter__(self) -> _Response:
+            return self
+
+        def __exit__(self, *_args: object) -> bool:
+            return False
+
+    def fake_urlopen(request: object, timeout: float, context: object) -> _Response:
+        captured["headers"] = dict(request.header_items())  # type: ignore[attr-defined]
+        captured["body"] = request.data.decode()  # type: ignore[attr-defined]
+        return _Response()
+
+    monkeypatch.setattr("sluice_aegisora.client.urlopen", fake_urlopen)
+    client = HttpEvaluationClient("https://aegisora.org/api/v1/evaluate", api_key="local-test")
+    calls: list[str] = []
+    session, action = allowed_run()
+    result = Gate(client, lambda executed: calls.append(executed.action_id) or "sent").enforce(action, session)
+
+    headers = captured["headers"]
+    assert isinstance(headers, dict)
+    assert headers["User-agent"] == "sluice-aegisora/0.1"
+    assert result.decision.effect == "ALLOW"
+    assert result.executed is True
+    assert result.decision.trace_id == "trace-1"
+    assert calls == ["act-clean"]
+    assert SYNTHETIC_API_KEY not in str(captured["body"])
+
+
+def test_live_body_contains_the_redacted_signal_only() -> None:
+    result = _submit([], blocked_run())
+    body = live_body(result.request, agent="sluice-gate")
+    rendered = json.dumps(body)
+
+    assert body["agent"] == "sluice-gate"
+    assert body["action"] == "http_post"
+    assert body["resource"] == "external_http"
+    assert body["input"]["sluice"]["issues"][0]["type"] == "secret"
+    assert "payload" not in body
+    assert SYNTHETIC_API_KEY not in rendered
+    assert "hooks.example.test" not in rendered
 
 
 def test_demo_prints_blocked_and_allowed() -> None:

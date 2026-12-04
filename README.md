@@ -6,21 +6,35 @@ The agent prepares the action and stops there. It does not execute the action. A
 
 Sluice is the real package, published as `sluice-taint`. It is imported, not copied, and this repository does not modify it. Sluice detects secrets, personal data, and values it has already seen in the session. It returns a structured signal. It does not choose `ALLOW`, `BLOCK`, or `ESCALATE`.
 
-Aegisora is mocked. `MockEvaluationClient` applies a small policy to the sluice metadata and returns the decision. This repository does not import or modify Aegisora Runtime. It contains no API key and it does not call a live evaluate endpoint. The files in `examples/responses/` are the mock responses for the test cases.
+`examples/demo.py` uses a local evaluate policy, so those cases stay reproducible. `examples/live_demo.py` posts the same redacted signal to `POST /api/v1/evaluate`. The API key is read from the environment. This repository does not store a credential and does not import Aegisora Runtime.
+
+## The flow
+
+An agent wants to send something out. It hands the action to the gate and waits.
+
+The gate copies the payload and freezes that copy. Sluice reads the copy, together with anything the session has already marked as sensitive. Sluice writes a signal: the kind of data, the field it sits in, and a hash of the value. The value itself is not in the signal.
+
+The gate then asks Aegisora to evaluate that signal. The live call sends the agent name, the action, a destination category, the risk score, and the signal. The payload is not in the request.
+
+Aegisora answers `ALLOW`, `BLOCK`, or `ESCALATE`. The gate runs the frozen copy only for `ALLOW`. `BLOCK` refuses it. `ESCALATE` holds it. If the scan or the evaluate call fails, the gate blocks and does not run the action.
+
+On the current live workspace, no policy matches these actions, so the workspace default applies. The secret call and the clean call both come back `BLOCK`, and neither runs. The same clean call under the local demo policy comes back `ALLOW`, and the gate runs it. That is scenario C in the live demo.
 
 ## Walkthrough
 
-The recording below uses the two milestone cases. Scenario A is an outbound call that carries a synthetic secret and is blocked. Scenario B is a clean outbound call and is allowed to run.
+The recording is one live run of `examples/live_demo.py`. Scenario A carries a synthetic secret. Scenario B is a clean outbound call. Both go to the live endpoint and come back `BLOCK`, because no policy matches. Scenario C is that same clean call under the local demo policy. The decision is `ALLOW`, and the gate runs the action.
 
-![Walkthrough of the blocked and allowed cases](docs/overview.gif)
+![Walkthrough of the live block and the local allow](docs/overview.gif)
 
 ## How a request is handled
 
 1. The agent submits an action to `Gate.enforce`.
-2. Sluice scans the payload and the session taint store. The result is a redacted signal.
+2. The gate freezes the payload, then sluice scans that snapshot and the session taint store. The result is a redacted signal.
 3. The gate builds an evaluate request from the action descriptor, `metadata.sluice`, and `risk`. The action payload is not included.
-4. The mock evaluate client returns `effect`, `reason`, `policy_id`, and `decision_id`.
+4. The evaluate client returns `effect`, `reason`, `policy_id`, and `decision_id`. The local policy is the table below. The live client posts the same redacted signal as `input.sluice`.
 5. The gate calls the executor only for `ALLOW`. `BLOCK` refuses the action. `ESCALATE` holds it for review and does not run it.
+6. If sluice raises, or the evaluate call times out or fails, the gate fails closed. The executor is not called.
+7. The executor receives the frozen snapshot. A change to the original action after the scan does not change what runs.
 
 ```text
 agent submits an action and does not run it
@@ -35,8 +49,8 @@ Signal (metadata.sluice)             signals.py
         v
 EvaluationClient.evaluate            client.py
         |
-        +-- MockEvaluationClient     mock_aegisora.py   (current)
-        +-- HttpEvaluationClient                        (later)
+        +-- MockEvaluationClient     mock_aegisora.py     (demo)
+        +-- HttpEvaluationClient     client.py            (live endpoint)
         |
         v
 ALLOW      executor runs the action
@@ -111,16 +125,27 @@ Each file in `examples/responses/` is one test case. It contains the redacted ev
 
 Case 01 is the blocked demo: a synthetic API key is read from `secrets_store` on turn 3, then placed on an outbound POST. Case 02 is the allowed demo: a status post with no sensitive data. Case 06 is the same secret as case 01 on an action that is not outbound, so the mock allows it and the gate runs it. Case 07 is case 01 with the risk score forced to 0. The mock still blocks.
 
-## Replace the mock with a real evaluate endpoint
+## Call the live evaluate endpoint
 
-Change the return value in `default_client` in `src/sluice_aegisora/client.py`:
+The checked-in demo stays on the local policy. The live path is separate:
 
-```python
-def default_client() -> EvaluationClient:
-    return HttpEvaluationClient("https://<aegisora-host>/v1/evaluate")
+```bash
+export AEGISORA_API_KEY="aeg_live_..."
+export AEGISORA_EVALUATE_URL="https://aegisora.org/api/v1/evaluate"  # optional
+python examples/live_demo.py
 ```
 
-`HttpEvaluationClient` posts the same `EvaluateRequest` and reads an `EvaluateResponse`. No other file needs to change. Pass any required headers from the caller. This repository does not store a credential.
+`live_client` reads `AEGISORA_API_KEY` and posts to `https://aegisora.org/api/v1/evaluate` unless `AEGISORA_EVALUATE_URL` is set. The body is `agent`, `action`, `resource`, `risk`, and `input.sluice`. The raw payload is not sent. Do not commit the key.
+
+The script prints three results:
+
+| Scenario | Who decides | What happens on this workspace |
+| --- | --- | --- |
+| A, secret on an outbound call | live evaluate | `BLOCK`. No policy matched. Not executed. |
+| B, clean outbound call | live evaluate | `BLOCK`. Workspace default. Not executed. |
+| C, the same clean call | local demo policy | `ALLOW`. The gate executes it. |
+
+A live `ALLOW` needs a workspace policy that matches the clean action. Until that policy exists, scenario C is the path that runs.
 
 ## Run
 
@@ -130,4 +155,4 @@ python examples/demo.py
 pytest
 ```
 
-`python examples/demo.py` prints the blocked run and the allowed run. Each run shows the redacted signal, the decision and reason, and `executed: yes` or `executed: no`.
+`python examples/demo.py` prints the blocked run and the allowed run against the mock. Each run shows the redacted signal, the decision and reason, and `executed: yes` or `executed: no`.

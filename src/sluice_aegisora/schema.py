@@ -87,12 +87,23 @@ class EvaluateRequest(BaseModel):
 
 
 class EvaluateResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """Decision returned by the mock or by the live evaluate endpoint.
+
+    The live endpoint may leave policy_id empty and adds correlation fields.
+    Those fields are optional so both clients share this model.
+    """
+
+    model_config = ConfigDict(extra="ignore")
 
     effect: EffectName
     reason: str
-    policy_id: str
+    policy_id: str | None = None
     decision_id: str
+    approval_id: str | None = None
+    execution_id: str | None = None
+    trace_id: str | None = None
+    evidence_hash: str | None = None
+    agent_registered: bool | None = None
 
 
 class OutboundAction(BaseModel):
