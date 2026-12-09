@@ -22,9 +22,11 @@ On the current live workspace, no policy matches these actions, so the workspace
 
 ## Walkthrough
 
-The recording is one live run of `examples/live_demo.py`. Scenario A carries a synthetic secret. Scenario B is a clean outbound call. Both go to the live endpoint and come back `BLOCK`, because no policy matches. Scenario C is that same clean call under the local demo policy. The decision is `ALLOW`, and the gate runs the action.
+The recording uses the local policy, and its decision ids are the ids in `examples/responses/`. Scenario A is the secret call, `dec_791b2d1e47a4a9dcdbb6b209a915705c`, and it is blocked. Scenario B is the clean call, `dec_fc28b3d2b110932788c12c41df45f9d1`, and it is allowed. Both use agent `sluice-gate`, action `http_post`, and resource `external_http`. The high-severity rule blocks the secret before the allow rule is considered. Recording either case again keeps the same id.
 
-![Walkthrough of the live block and the local allow](docs/overview.gif)
+A live evaluate call still receives a new id from Aegisora on every run. On this workspace both live calls are `BLOCK` until that allow rule is installed there.
+
+![Walkthrough of the secret block and the clean allow](docs/overview.gif)
 
 ## How a request is handled
 
@@ -99,19 +101,21 @@ A sluice severity of `critical` is stored on the issue as `high`, and the signal
 
 ## Mock policy
 
-For an outbound action, the mock applies these rules in order:
+The local policy applies these rules in order. The first match wins.
 
 | Condition | Effect | policy_id |
 | --- | --- | --- |
-| Any issue with severity `high` | `BLOCK` | `sluice.outbound.high` |
-| Any issue of type `pii` | `ESCALATE` | `sluice.outbound.pii` |
-| Otherwise | `ALLOW` | `sluice.outbound.allow` |
+| Outbound, and any issue with severity `high` | `BLOCK` | `sluice.outbound.high` |
+| Outbound, and any issue of type `pii` | `ESCALATE` | `sluice.outbound.pii` |
+| Agent `sluice-gate`, action `http_post`, resource `external_http`, sensitivity `none`, and no issues | `ALLOW` | `sluice.outbound.allow` |
+| The action is not outbound | `ALLOW` | `sluice.outbound.allow` |
+| Anything else | `BLOCK` | `sluice.default.deny` |
 
-An action that is not outbound is `ALLOW`. A high-severity issue still blocks when both risk fields are set to 0.
+The allow rule names the same agent, action, and resource as the secret call. The secret call still blocks, because the high-severity rule is first. It also blocks when both risk fields are set to 0. A clean call for a different agent does not match the allow rule, so the default blocks it.
 
 ## Recorded responses
 
-Each file in `examples/responses/` is one test case. It contains the redacted evaluate request, the mock response, and whether the gate executed the action. Regenerate them with `python examples/record_responses.py`. The `decision_id` changes on each run.
+Each file in `examples/responses/` is one local policy test case. It contains the redacted evaluate request, the decision, and whether the gate executed the action. The walkthrough above uses these same decision ids. Regenerate them with `python examples/record_responses.py`. The same case keeps the same `decision_id`. A live evaluate response does not.
 
 | File | Effect | Executed |
 | --- | --- | --- |
@@ -145,7 +149,7 @@ The script prints three results:
 | B, clean outbound call | live evaluate | `BLOCK`. Workspace default. Not executed. |
 | C, the same clean call | local demo policy | `ALLOW`. The gate executes it. |
 
-A live `ALLOW` needs a workspace policy that matches the clean action. Until that policy exists, scenario C is the path that runs.
+A live `ALLOW` needs that same allow rule on the workspace: agent `sluice-gate`, action `http_post`, resource `external_http`, and a clean signal. Until it is installed, scenario C is the path that runs. The live workspace has not been changed.
 
 ## Run
 

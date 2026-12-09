@@ -84,6 +84,7 @@ class EvaluateRequest(BaseModel):
     action: ActionDescriptor
     metadata: EvaluateMetadata
     risk: int = Field(ge=0, le=100)
+    agent: str = "sluice-gate"
 
 
 class EvaluateResponse(BaseModel):

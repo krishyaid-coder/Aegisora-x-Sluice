@@ -45,13 +45,14 @@
         "summary": "1 tainted value about to leave in an outbound call"
       }
     },
-    "risk": 90
+    "risk": 90,
+    "agent": "sluice-gate"
   },
   "evaluate_response": {
     "effect": "BLOCK",
     "reason": "1 high-severity issue on an outbound action; first is tainted_value/cross_call at input.body.note",
     "policy_id": "sluice.outbound.high",
-    "decision_id": "dec_cb20e2c8a3d14c0d9a42dd8e45b48404"
+    "decision_id": "dec_a9d6772bdbc150ad4c8de2e51e8d9581"
   },
   "executed": false,
   "execution_result": null,

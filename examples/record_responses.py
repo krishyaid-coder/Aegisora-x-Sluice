@@ -110,7 +110,7 @@ def _record(
         "mocked": _mocked(),
         "action": result.request.action.model_dump(mode="json"),
         "evaluate_request": result.request.model_dump(mode="json"),
-        "evaluate_response": result.decision.model_dump(mode="json"),
+        "evaluate_response": result.decision.model_dump(mode="json", exclude_none=True),
         "executed": result.executed,
         "execution_result": result.execution_result,
     }
@@ -134,7 +134,7 @@ def _risk_ignored(secret: GateResult) -> dict[str, Any]:
         "mocked": _mocked(),
         "action": request.action.model_dump(mode="json"),
         "evaluate_request": request.model_dump(mode="json"),
-        "evaluate_response": decision.model_dump(mode="json"),
+        "evaluate_response": decision.model_dump(mode="json", exclude_none=True),
         "executed": False,
         "execution_result": None,
         "prior_read": {"source_tool": "secrets_store", "turn": 3},

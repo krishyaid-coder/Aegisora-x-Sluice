@@ -45,13 +45,14 @@
         "summary": "1 secret"
       }
     },
-    "risk": 90
+    "risk": 90,
+    "agent": "sluice-gate"
   },
   "evaluate_response": {
     "effect": "ALLOW",
     "reason": "action is not outbound",
     "policy_id": "sluice.outbound.allow",
-    "decision_id": "dec_ab3e1ab1c9184b7880d1595e26a5de4b"
+    "decision_id": "dec_bfbe857e06912b10cf209b6e7480062e"
   },
   "executed": true,
   "execution_result": "sent",

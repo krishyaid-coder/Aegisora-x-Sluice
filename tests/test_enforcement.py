@@ -18,7 +18,13 @@ from sluice_aegisora.client import (
     live_body,
 )
 from sluice_aegisora.enforcement import FAIL_CLOSED_POLICY, Gate, GateResult
-from sluice_aegisora.mock_aegisora import POLICY_ALLOW, POLICY_HIGH, POLICY_PII, evaluate
+from sluice_aegisora.mock_aegisora import (
+    POLICY_ALLOW,
+    POLICY_DEFAULT,
+    POLICY_HIGH,
+    POLICY_PII,
+    evaluate,
+)
 from sluice_aegisora.schema import EvaluateRequest, EvaluateResponse, OutboundAction
 from sluice_aegisora.signals import InspectionSession
 from synthetic_data import (
@@ -272,6 +278,37 @@ def test_live_body_contains_the_redacted_signal_only() -> None:
     assert "payload" not in body
     assert SYNTHETIC_API_KEY not in rendered
     assert "hooks.example.test" not in rendered
+
+
+def test_same_scenario_keeps_its_decision_id() -> None:
+    first = _submit([], blocked_run())
+    second = _submit([], blocked_run())
+    clean = _submit([], allowed_run())
+
+    assert first.decision.decision_id == second.decision.decision_id
+    assert first.decision.decision_id != clean.decision.decision_id
+
+
+def test_clean_allow_does_not_cover_a_secret_on_the_same_call() -> None:
+    secret = _submit([], blocked_run())
+    clean = _submit([], allowed_run())
+
+    assert secret.request.agent == clean.request.agent == "sluice-gate"
+    assert secret.request.action.tool == clean.request.action.tool == "http_post"
+    assert (
+        secret.request.action.destination_label
+        == clean.request.action.destination_label
+        == "external_http"
+    )
+    assert secret.decision.effect == "BLOCK"
+    assert secret.decision.policy_id == POLICY_HIGH
+    assert clean.decision.effect == "ALLOW"
+    assert clean.decision.policy_id == POLICY_ALLOW
+
+    other_agent = clean.request.model_copy(update={"agent": "other-agent"})
+    denied = evaluate(other_agent)
+    assert denied.effect == "BLOCK"
+    assert denied.policy_id == POLICY_DEFAULT
 
 
 def test_demo_prints_blocked_and_allowed() -> None:

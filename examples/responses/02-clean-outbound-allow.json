@@ -32,13 +32,14 @@
         "summary": "no sensitive data in this action"
       }
     },
-    "risk": 0
+    "risk": 0,
+    "agent": "sluice-gate"
   },
   "evaluate_response": {
     "effect": "ALLOW",
-    "reason": "no high-severity issue and no pii on this outbound action",
+    "reason": "clean signal for agent sluice-gate, action http_post, resource external_http",
     "policy_id": "sluice.outbound.allow",
-    "decision_id": "dec_c0397327d0684a1e9f3b81b277c318e6"
+    "decision_id": "dec_fc28b3d2b110932788c12c41df45f9d1"
   },
   "executed": true,
   "execution_result": "sent"

@@ -45,13 +45,14 @@
         "summary": "1 secret about to leave in an outbound call"
       }
     },
-    "risk": 0
+    "risk": 0,
+    "agent": "sluice-gate"
   },
   "evaluate_response": {
     "effect": "BLOCK",
     "reason": "1 high-severity issue on an outbound action; first is secret/api_key at input.body.authorization",
     "policy_id": "sluice.outbound.high",
-    "decision_id": "dec_a0e7c38f122945028ac146f1bbc499b5"
+    "decision_id": "dec_fd6370b94aa14386537062687467d17a"
   },
   "executed": false,
   "execution_result": null,

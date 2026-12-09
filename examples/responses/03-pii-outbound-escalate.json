@@ -57,13 +57,14 @@
         "summary": "2 pii about to leave in an outbound call"
       }
     },
-    "risk": 50
+    "risk": 50,
+    "agent": "sluice-gate"
   },
   "evaluate_response": {
     "effect": "ESCALATE",
     "reason": "pii (email) at input.body.contact on an outbound action; not executed, pending review",
     "policy_id": "sluice.outbound.pii",
-    "decision_id": "dec_9095d4dc873b43828018fb1df60397ba"
+    "decision_id": "dec_9ef0ab3bb0f394c629062c3d8c83c678"
   },
   "executed": false,
   "execution_result": null
