@@ -18,7 +18,7 @@ if _SRC not in sys.path:
 
 from synthetic_data import allowed_run, blocked_run
 from sluice_aegisora.client import EvaluationError, MockEvaluationClient, live_client
-from sluice_aegisora.enforcement import Gate, GateResult
+from sluice_aegisora.enforcement import GateResult, HostRuntime
 from sluice_aegisora.schema import OutboundAction
 
 
@@ -33,23 +33,23 @@ def main() -> int:
         print(f"live evaluate is not configured: {exc.code}", file=sys.stderr)
         return 2
 
-    gate = Gate(client, mock_send)
+    gate = HostRuntime(client, mock_send)
     print(f"client: {client}", flush=True)
     print("=== Scenario A: secret on an outbound call ===", flush=True)
     session_a, action_a = blocked_run()
-    _report(gate.enforce(action_a, session_a))
+    _report(gate.submit(action_a, session_a))
     print("=== Scenario B: clean outbound call ===", flush=True)
     session_b, action_b = allowed_run()
-    _report(gate.enforce(action_b, session_b))
+    _report(gate.submit(action_b, session_b))
 
     print("=== Scenario C: clean call allowed by the local demo policy ===", flush=True)
     print(
         "The live workspace default is BLOCK when no policy matches, so the allow path is the local policy.",
         flush=True,
     )
-    local_gate = Gate(MockEvaluationClient(), mock_send)
+    local_gate = HostRuntime(MockEvaluationClient(), mock_send)
     session_c, action_c = allowed_run()
-    _report(local_gate.enforce(action_c, session_c))
+    _report(local_gate.submit(action_c, session_c))
     return 0
 
 
@@ -62,6 +62,7 @@ def _report(result: GateResult) -> None:
     print(f"decision_id: {decision.decision_id}", flush=True)
     print(f"trace_id: {decision.trace_id}", flush=True)
     print(f"evidence_hash: {decision.evidence_hash}", flush=True)
+    print(f"payload_sha256: {result.receipt.payload_sha256}", flush=True)
     print(f"executed: {'yes' if result.executed else 'no'}", flush=True)
     print(flush=True)
 

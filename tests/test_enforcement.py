@@ -17,7 +17,7 @@ from sluice_aegisora.client import (
     default_client,
     live_body,
 )
-from sluice_aegisora.enforcement import FAIL_CLOSED_POLICY, Gate, GateResult
+from sluice_aegisora.enforcement import FAIL_CLOSED_POLICY, Gate, GateResult, HostRuntime
 from sluice_aegisora.mock_aegisora import (
     POLICY_ALLOW,
     POLICY_DEFAULT,
@@ -309,6 +309,57 @@ def test_clean_allow_does_not_cover_a_secret_on_the_same_call() -> None:
     denied = evaluate(other_agent)
     assert denied.effect == "BLOCK"
     assert denied.policy_id == POLICY_DEFAULT
+
+
+def test_replayed_allow_does_not_send_again() -> None:
+    calls: list[str] = []
+    runtime = HostRuntime(default_client(), lambda action: calls.append(action.action_id) or "sent")
+    session, action = allowed_run()
+
+    first = runtime.submit(action, session)
+    second = runtime.submit(action, session)
+
+    assert first.executed is True
+    assert first.receipt.executed is True
+    assert first.receipt.decision_id == first.decision.decision_id
+    assert second.executed is False
+    assert second.decision.policy_id == FAIL_CLOSED_POLICY
+    assert calls == ["act-clean"]
+    assert SYNTHETIC_API_KEY not in first.receipt.payload_sha256
+
+
+def test_transport_failure_consumes_the_allow() -> None:
+    calls: list[int] = []
+
+    def transport(_action: OutboundAction) -> str:
+        calls.append(1)
+        raise RuntimeError("downstream")
+
+    runtime = HostRuntime(default_client(), transport)
+    session, action = allowed_run()
+    with pytest.raises(RuntimeError):
+        runtime.submit(action, session)
+    second = runtime.submit(action, session)
+
+    assert calls == [1]
+    assert second.executed is False
+    assert second.decision.policy_id == FAIL_CLOSED_POLICY
+
+
+def test_escalate_does_not_send_and_can_be_repeated() -> None:
+    calls: list[str] = []
+    runtime = HostRuntime(default_client(), lambda action: calls.append(action.action_id) or "sent")
+    session, action = pii_run()
+
+    first = runtime.submit(action, session)
+    second = runtime.submit(action, session)
+
+    assert first.decision.effect == "ESCALATE"
+    assert second.decision.effect == "ESCALATE"
+    assert first.executed is False
+    assert second.executed is False
+    assert calls == []
+    assert first.receipt.payload_sha256 == second.receipt.payload_sha256
 
 
 def test_demo_prints_blocked_and_allowed() -> None:

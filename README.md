@@ -8,6 +8,8 @@ Sluice is the real package, published as `sluice-taint`. It is imported, not cop
 
 `examples/demo.py` uses a local evaluate policy, so those cases stay reproducible. `examples/live_demo.py` posts the same redacted signal to `POST /api/v1/evaluate`. The API key is read from the environment. This repository does not store a credential and does not import Aegisora Runtime.
 
+The living architecture record is [docs/architecture.md](docs/architecture.md). It is updated at the end of each iteration. It holds the diagram, the change log, the policy proposed for sandbox review, and the test matrix. The live workspace is unchanged.
+
 ## The flow
 
 An agent wants to send something out. It hands the action to the gate and waits.
@@ -30,7 +32,7 @@ A live evaluate call still receives a new id from Aegisora on every run. On this
 
 ## How a request is handled
 
-1. The agent submits an action to `Gate.enforce`.
+1. The host owns the transport and gives the agent a `HostRuntime`. The agent calls `submit` and does not receive the transport.
 2. The gate freezes the payload, then sluice scans that snapshot and the session taint store. The result is a redacted signal.
 3. The gate builds an evaluate request from the action descriptor, `metadata.sluice`, and `risk`. The action payload is not included.
 4. The evaluate client returns `effect`, `reason`, `policy_id`, and `decision_id`. The local policy is the table below. The live client posts the same redacted signal as `input.sluice`.

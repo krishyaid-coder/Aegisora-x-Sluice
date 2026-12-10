@@ -1,0 +1,88 @@
+<mxfile host="app.diagrams.net" agent="sluice-aegisora" version="22.1.0" type="device">
+  <diagram id="end-to-end" name="End to end">
+    <mxGraphModel dx="1400" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1160" pageHeight="1580" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="sluice x Aegisora, end to end" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="40" y="24" width="700" height="36" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="Sluice inspects. Aegisora decides. The host sends only after a fresh ALLOW." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="40" y="58" width="760" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="agent" value="1. Agent&#10;Prepares an outbound action. Does not send it." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F8FAFC;strokeColor=#334155;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="110" width="600" height="64" as="geometry"/>
+        </mxCell>
+        <mxCell id="host" value="2. HostRuntime.submit&#10;The host holds the transport. The agent submits the action and waits." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E2E8F0;strokeColor=#334155;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="214" width="600" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="freeze" value="3. Freeze&#10;The host copies the payload and freezes that copy. A later edit of the original does not change what can run." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E2E8F0;strokeColor=#334155;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="324" width="600" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="sluice" value="4. Sluice&#10;Scans the frozen copy and what this session has already seen. Returns a redacted signal: kind of data, field, and a hash. Sluice does not choose ALLOW, BLOCK, or ESCALATE." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#CCFBF1;strokeColor=#0F766E;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="434" width="600" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="signal" value="5. Signal&#10;The raw secret is not in the signal, the evaluate request, or the logs. The signal is evidence. It is not the decision." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#CCFBF1;strokeColor=#0F766E;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="564" width="600" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="local" value="6a. Local policy, in this package&#10;Used by the demo today.&#10;High-severity secret: BLOCK&#10;Personal data: ESCALATE&#10;Clean sluice-gate, http_post, external_http: ALLOW&#10;Any other outbound call: BLOCK" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#E0F2FE;strokeColor=#0369A1;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="500" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="live" value="6b. Live Aegisora&#10;POST /api/v1/evaluate&#10;The same redacted signal is sent as input.sluice.&#10;This workspace has no matching policy.&#10;The default is BLOCK for the clean call and the secret call.&#10;The local rules are not installed here." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEF3C7;strokeColor=#B45309;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="700" width="500" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="decision" value="7. Decision&#10;ALLOW, BLOCK, or ESCALATE" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#92400E;fontColor=#0F172A;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="390" y="890" width="380" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="allow" value="8a. Fresh ALLOW&#10;The host sends the frozen payload once. That decision id is then spent. A repeat does not send again." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#DCFCE7;strokeColor=#166534;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1090" width="500" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="stop" value="8b. No send&#10;BLOCK, ESCALATE, a scan failure, an evaluate failure, or a replayed ALLOW. Nothing is sent." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#FEE2E2;strokeColor=#991B1B;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1090" width="500" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="receipt" value="9. Receipt back to the agent&#10;Decision id, trace id, evidence hash, payload hash, and whether it sent. The receipt does not contain the payload." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F8FAFC;strokeColor=#334155;fontColor=#0F172A;fontSize=13;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="280" y="1230" width="600" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" value="The host is the only part that both collects the decision and sends. Sluice cannot allow or block. Aegisora does not send. A second program that holds its own credential can still open a connection, and this package cannot see that call." style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=12;align=left;spacingLeft=12;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1350" width="1080" height="64" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#334155;fontSize=12;" edge="1" parent="1" source="agent" target="host">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#334155;" edge="1" parent="1" source="host" target="freeze">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#334155;" edge="1" parent="1" source="freeze" target="sluice">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0F766E;" edge="1" parent="1" source="sluice" target="signal">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0369A1;" edge="1" parent="1" source="signal" target="local">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B45309;" edge="1" parent="1" source="signal" target="live">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#0369A1;" edge="1" parent="1" source="local" target="decision">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B45309;" edge="1" parent="1" source="live" target="decision">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="ALLOW" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#166534;fontColor=#166534;fontSize=12;fontStyle=1;" edge="1" parent="1" source="decision" target="allow">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" value="otherwise" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#991B1B;fontColor=#991B1B;fontSize=12;fontStyle=1;" edge="1" parent="1" source="decision" target="stop">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#334155;" edge="1" parent="1" source="allow" target="receipt">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#334155;" edge="1" parent="1" source="stop" target="receipt">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
